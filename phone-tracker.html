@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FAST MOBILE TRACKING // FICTIONAL DEMO</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --neon: #00ff41;
+    --cyan: #00f3ff;
+    --red: #ff003c;
+    --bg: #050505;
+    --card: rgba(0,255,65,0.04);
+    --border: rgba(0,255,65,0.25);
+    --glow: 0 0 20px rgba(0,255,65,0.4);
+    --glow-strong: 0 0 40px rgba(0,255,65,0.7);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--neon);
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* MATRIX RAIN */
+  #matrix-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    opacity: 0.18;
+    pointer-events: none;
+  }
+
+  /* DISCLAIMER BANNER */
+  .disclaimer {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: rgba(255,0,60,0.12);
+    border-bottom: 1px solid rgba(255,0,60,0.4);
+    color: #ff6688;
+    text-align: center;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    padding: 5px 12px;
+    z-index: 100;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* MAIN CARD */
+  .terminal-card {
+    position: relative;
+    z-index: 10;
+    width: min(680px, 94vw);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    box-shadow: var(--glow), inset 0 0 80px rgba(0,255,65,0.03);
+    backdrop-filter: blur(12px);
+    overflow: hidden;
+    margin: 48px 0 24px;
+  }
+
+  /* TITLE BAR */
+  .title-bar {
+    background: rgba(0,255,65,0.08);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .title-bar .dots { display:flex; gap:6px; }
+  .dot { width:10px; height:10px; border-radius:50%; }
+  .dot.r { background:#ff5f56; }
+  .dot.y { background:#ffbd2e; }
+  .dot.g { background:#27c93f; }
+  .title-bar .tab-title {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    color: var(--neon);
+    opacity: 0.8;
+    flex:1;
+    text-align:center;
+  }
+  .title-bar .blink-cursor {
+    width: 8px; height: 14px;
+    background: var(--neon);
+    display: inline-block;
+    animation: blink 1s step-end infinite;
+  }
+  @keyframes blink { 50% { opacity:0; } }
+
+  /* CONTENT AREA */
+  .content { padding: 28px 32px 32px; }
+
+  /* HEADER */
+  .header-section {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  .header-section .skull {
+    font-size: 2rem;
+    margin-bottom: 8px;
+    filter: drop-shadow(0 0 10px var(--neon));
+    display: block;
+  }
+  .header-section h1 {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    color: var(--neon);
+    text-shadow: var(--glow);
+    margin-bottom: 4px;
+  }
+  .header-section .subtitle {
+    font-size: 0.6rem;
+    letter-spacing: 0.18em;
+    color: rgba(0,255,65,0.45);
+  }
+  .header-section .warning-tag {
+    display:inline-block;
+    margin-top:10px;
+    background: rgba(255,0,60,0.1);
+    border: 1px solid rgba(255,0,60,0.35);
+    color: #ff6688;
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+    padding: 3px 10px;
+    border-radius: 2px;
+  }
+
+  /* INPUT SCREEN */
+  #screen-input { display: block; }
+  #screen-trace { display: none; }
+  #screen-result { display: none; }
+
+  .input-group {
+    margin-bottom: 20px;
+  }
+  .input-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: rgba(0,255,65,0.55);
+    margin-bottom: 8px;
+    display: block;
+  }
+  .input-row {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+    transition: box-shadow 0.3s;
+  }
+  .input-row:focus-within {
+    box-shadow: var(--glow);
+    border-color: var(--neon);
+  }
+  .input-prefix {
+    background: rgba(0,255,65,0.08);
+    padding: 0 14px;
+    display:flex;
+    align-items:center;
+    font-size: 0.85rem;
+    color: var(--neon);
+    border-right: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .phone-input {
+    flex:1;
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 13px 16px;
+    color: var(--cyan);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.1rem;
+    letter-spacing: 0.15em;
+    caret-color: var(--neon);
+  }
+  .phone-input::placeholder { color: rgba(0,243,255,0.2); }
+
+  .error-msg {
+    color: var(--red);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    margin-top: 8px;
+    display: none;
+    animation: shake 0.4s ease;
+    text-shadow: 0 0 8px rgba(255,0,60,0.7);
+  }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)}
+  }
+
+  /* BUTTONS */
+  .btn-trace {
+    width: 100%;
+    padding: 14px;
+    background: transparent;
+    border: 1px solid var(--neon);
+    color: var(--neon);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    cursor: pointer;
+    border-radius: 3px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.2s;
+    text-shadow: 0 0 8px var(--neon);
+    box-shadow: 0 0 15px rgba(0,255,65,0.2), inset 0 0 15px rgba(0,255,65,0.05);
+  }
+  .btn-trace:hover {
+    background: rgba(0,255,65,0.1);
+    box-shadow: var(--glow-strong), inset 0 0 20px rgba(0,255,65,0.1);
+    transform: translateY(-1px);
+  }
+  .btn-trace:active { transform: translateY(0); }
+  .btn-trace::before {
+    content:'';
+    position:absolute;
+    top:0; left:-100%;
+    width:100%; height:100%;
+    background: linear-gradient(90deg, transparent, rgba(0,255,65,0.15), transparent);
+    transition: left 0.4s;
+  }
+  .btn-trace:hover::before { left:100%; }
+
+  .btn-reset {
+    width: 100%;
+    padding: 12px;
+    background: transparent;
+    border: 1px solid rgba(0,255,65,0.3);
+    color: rgba(0,255,65,0.6);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    cursor: pointer;
+    border-radius: 3px;
+    margin-top: 14px;
+    transition: all 0.2s;
+  }
+  .btn-reset:hover {
+    border-color: var(--neon);
+    color: var(--neon);
+    box-shadow: var(--glow);
+  }
+
+  /* TRACE SCREEN */
+  .trace-header {
+    text-align:center;
+    margin-bottom: 22px;
+  }
+  .trace-header .status-dot {
+    display:inline-block;
+    width:10px; height:10px;
+    background: var(--neon);
+    border-radius:50%;
+    margin-right:8px;
+    animation: pulse 0.8s ease-in-out infinite;
+    box-shadow: 0 0 10px var(--neon);
+  }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.5);opacity:0.5} }
+  .trace-header h2 {
+    font-size: 0.9rem;
+    letter-spacing: 0.2em;
+    color: var(--neon);
+  }
+  .trace-header .target-num {
+    font-size: 0.65rem;
+    color: var(--cyan);
+    margin-top:4px;
+    letter-spacing: 0.12em;
+  }
+
+  /* TERMINAL LOG */
+  .terminal-log {
+    background: rgba(0,0,0,0.6);
+    border: 1px solid rgba(0,255,65,0.15);
+    border-radius: 3px;
+    padding: 14px;
+    height: 170px;
+    overflow: hidden;
+    margin-bottom: 18px;
+    position: relative;
+  }
+  .terminal-log::after {
+    content:'';
+    position:absolute;
+    bottom:0;left:0;right:0;
+    height:50px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.8));
+    pointer-events:none;
+  }
+  .log-line {
+    font-size: 0.65rem;
+    line-height: 1.8;
+    letter-spacing: 0.06em;
+    opacity: 0;
+    animation: fadeInLine 0.15s forwards;
+  }
+  .log-line.green { color: var(--neon); }
+  .log-line.cyan { color: var(--cyan); }
+  .log-line.yellow { color: #ffd700; }
+  .log-line.white { color: rgba(255,255,255,0.6); }
+  @keyframes fadeInLine { to { opacity:1; } }
+
+  /* PROGRESS */
+  .progress-wrap {
+    margin-bottom: 18px;
+  }
+  .progress-labels {
+    display:flex;
+    justify-content:space-between;
+    font-size:0.58rem;
+    color:rgba(0,255,65,0.4);
+    letter-spacing:0.1em;
+    margin-bottom:6px;
+  }
+  .progress-bar-bg {
+    height: 6px;
+    background: rgba(0,255,65,0.08);
+    border: 1px solid rgba(0,255,65,0.15);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height:100%;
+    background: linear-gradient(90deg, var(--neon), var(--cyan));
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 10px var(--neon);
+  }
+
+  /* RADAR */
+  .radar-wrap {
+    display:flex;
+    justify-content:center;
+    margin-bottom: 10px;
+  }
+  .radar {
+    position:relative;
+    width:90px; height:90px;
+  }
+  .radar-ring {
+    position:absolute;
+    border-radius:50%;
+    border: 1px solid rgba(0,255,65,0.25);
+    top:50%; left:50%;
+    transform: translate(-50%,-50%);
+  }
+  .radar-ring:nth-child(1){width:90px;height:90px;}
+  .radar-ring:nth-child(2){width:60px;height:60px;}
+  .radar-ring:nth-child(3){width:30px;height:30px;}
+  .radar-sweep {
+    position:absolute;
+    top:50%; left:50%;
+    width:50%; height:2px;
+    transform-origin: left center;
+    background: linear-gradient(90deg, transparent, var(--neon));
+    animation: sweep 2s linear infinite;
+    filter: blur(1px);
+  }
+  @keyframes sweep { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  .radar-center {
+    position:absolute;
+    top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    width:6px; height:6px;
+    background:var(--neon);
+    border-radius:50%;
+    box-shadow: 0 0 8px var(--neon);
+  }
+  .radar-blip {
+    position:absolute;
+    width:5px; height:5px;
+    border-radius:50%;
+    background:var(--neon);
+    box-shadow: 0 0 8px var(--neon);
+    animation: blip 2s ease-in-out infinite;
+  }
+  @keyframes blip { 0%,100%{opacity:0} 50%{opacity:1} }
+
+  /* RESULT SCREEN */
+  .result-header {
+    text-align:center;
+    margin-bottom: 20px;
+  }
+  .result-header .success-badge {
+    display:inline-block;
+    background: rgba(0,255,65,0.1);
+    border: 1px solid var(--neon);
+    color: var(--neon);
+    font-size: 0.65rem;
+    letter-spacing: 0.18em;
+    padding: 5px 16px;
+    border-radius: 2px;
+    text-shadow: var(--glow);
+    box-shadow: var(--glow);
+    margin-bottom: 12px;
+  }
+  .result-header h2 {
+    font-size: 0.85rem;
+    letter-spacing: 0.2em;
+    color: var(--cyan);
+  }
+
+  /* DATA GRID */
+  .data-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .data-cell {
+    background: rgba(0,0,0,0.5);
+    border: 1px solid rgba(0,255,65,0.12);
+    border-radius: 3px;
+    padding: 10px 14px;
+  }
+  .data-cell .cell-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.15em;
+    color: rgba(0,255,65,0.4);
+    margin-bottom: 4px;
+    display:block;
+  }
+  .data-cell .cell-value {
+    font-size: 0.8rem;
+    color: var(--cyan);
+    letter-spacing: 0.05em;
+    font-weight: 500;
+    word-break: break-all;
+  }
+  .data-cell.full { grid-column: span 2; }
+
+  /* MAP */
+  #map {
+    height: 220px;
+    border: 1px solid rgba(0,255,65,0.2);
+    border-radius: 3px;
+    margin-bottom: 18px;
+    position:relative;
+    overflow: hidden;
+    box-shadow: 0 0 20px rgba(0,255,65,0.1);
+  }
+
+  /* FAKE DISCLAIMER on result */
+  .fake-note {
+    text-align:center;
+    font-size: 0.58rem;
+    color: rgba(255,0,60,0.5);
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+
+  /* SCANLINE OVERLAY */
+  .scanlines {
+    position:fixed;
+    top:0;left:0;right:0;bottom:0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.04) 2px,
+      rgba(0,0,0,0.04) 4px
+    );
+    pointer-events:none;
+    z-index: 999;
+  }
+
+  /* CORNER DECORATIONS */
+  .corner {
+    position:absolute;
+    width:18px; height:18px;
+    pointer-events:none;
+  }
+  .corner.tl { top:0;left:0; border-top:2px solid var(--neon); border-left:2px solid var(--neon); }
+  .corner.tr { top:0;right:0; border-top:2px solid var(--neon); border-right:2px solid var(--neon); }
+  .corner.bl { bottom:0;left:0; border-bottom:2px solid var(--neon); border-left:2px solid var(--neon); }
+  .corner.br { bottom:0;right:0; border-bottom:2px solid var(--neon); border-right:2px solid var(--neon); }
+
+  /* GLITCH TITLE */
+  @keyframes glitch {
+    0%,100%{text-shadow:0 0 10px var(--neon),0 0 20px var(--neon)}
+    25%{text-shadow:2px 0 0 #ff003c,-2px 0 0 #00f3ff,0 0 20px var(--neon)}
+    75%{text-shadow:-2px 0 0 #ff003c,2px 0 0 #00f3ff,0 0 20px var(--neon)}
+  }
+  .glitch-text { animation: glitch 3s ease infinite; }
+
+  /* LEAFLET dark override */
+  .leaflet-tile-pane { filter: saturate(0.4) brightness(0.6); }
+  .leaflet-control-attribution { display:none !important; }
+
+  /* Pulsing marker */
+  .pulse-marker {
+    width:16px; height:16px;
+    border-radius:50%;
+    background: var(--red);
+    box-shadow: 0 0 0 0 rgba(255,0,60,0.7);
+    animation: pulse-ring 1.5s ease-out infinite;
+    border:2px solid #fff;
+  }
+  @keyframes pulse-ring {
+    0%{box-shadow:0 0 0 0 rgba(255,0,60,0.8)}
+    70%{box-shadow:0 0 0 16px rgba(255,0,60,0)}
+    100%{box-shadow:0 0 0 0 rgba(255,0,60,0)}
+  }
+
+  @media(max-width:480px){
+    .content { padding:20px 18px 24px; }
+    .data-grid { grid-template-columns:1fr; }
+    .data-cell.full { grid-column:span 1; }
+    .header-section h1 { font-size:0.95rem; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrix-canvas"></canvas>
+<div class="scanlines"></div>
+
+<div class="disclaimer">
+  ⚠ FICTIONAL DEMO — This app generates random fake data for entertainment only. It cannot track real phone numbers. | NO REAL LOCATION DATA IS USED.
+</div>
+
+<div class="terminal-card">
+  <div class="corner tl"></div>
+  <div class="corner tr"></div>
+  <div class="corner bl"></div>
+  <div class="corner br"></div>
+
+  <div class="title-bar">
+    <div class="dots">
+      <div class="dot r"></div>
+      <div class="dot y"></div>
+      <div class="dot g"></div>
+    </div>
+    <span class="tab-title">root@tracker:~$ ./scan --india --mode=deep</span>
+    <div class="blink-cursor"></div>
+  </div>
+
+  <div class="content">
+
+    <!-- INPUT SCREEN -->
+    <div id="screen-input">
+      <div class="header-section">
+        <span class="skull">☠</span>
+        <h1 class="glitch-text">[ FAST MOBILE TRACKING ]</h1>
+        <div class="subtitle">// SIMULATED CELLULAR TRIANGULATION SYSTEM v3.7 //</div>
+        <div class="warning-tag">⚡ FICTIONAL DEMO — DATA IS RANDOMLY GENERATED</div>
+      </div>
+
+      <div class="input-group">
+        <span class="input-label">› ENTER TARGET MOBILE NUMBER</span>
+        <div class="input-row">
+          <div class="input-prefix">🇮🇳 +91</div>
+          <input type="tel" class="phone-input" id="phone-input" maxlength="10" placeholder="XXXXXXXXXX" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="error-msg" id="error-msg">⚠ ERROR: INVALID_TARGET_STRING — 10 DIGITS REQUIRED</div>
+      </div>
+
+      <button class="btn-trace" onclick="startTrace()">
+        ⚡ TRACE LOCATION
+      </button>
+    </div>
+
+    <!-- TRACE ANIMATION SCREEN -->
+    <div id="screen-trace">
+      <div class="trace-header">
+        <h2><span class="status-dot"></span>TRACKING IN PROGRESS...</h2>
+        <div class="target-num" id="trace-num-display"></div>
+      </div>
+
+      <div class="radar-wrap">
+        <div class="radar">
+          <div class="radar-ring"></div>
+          <div class="radar-ring"></div>
+          <div class="radar-ring"></div>
+          <div class="radar-sweep"></div>
+          <div class="radar-center"></div>
+          <div class="radar-blip" id="blip1" style="top:20%;left:60%"></div>
+          <div class="radar-blip" id="blip2" style="top:65%;left:30%;animation-delay:0.7s"></div>
+          <div class="radar-blip" id="blip3" style="top:45%;left:75%;animation-delay:1.3s"></div>
+        </div>
+      </div>
+
+      <div class="terminal-log" id="terminal-log"></div>
+
+      <div class="progress-wrap">
+        <div class="progress-labels">
+          <span>SIGNAL_LOCK</span>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULT SCREEN -->
+    <div id="screen-result">
+      <div class="result-header">
+        <div class="success-badge">✔ TARGET LOCATED</div>
+        <h2>// SIGNAL TRIANGULATION COMPLETE //</h2>
+      </div>
+
+      <div class="data-grid">
+        <div class="data-cell full">
+          <span class="cell-label">📱 MOBILE NUMBER</span>
+          <span class="cell-value" id="r-phone"></span>
+        </div>
+        <div class="data-cell">
+          <span class="cell-label">📡 CARRIER / ISP</span>
+          <span class="cell-value" id="r-carrier"></span>
+        </div>
+        <div class="data-cell">
+          <span class="cell-label">🌐 IP ADDRESS (FAKE)</span>
+          <span class="cell-value" id="r-ip"></span>
+        </div>
+        <div class="data-cell">
+          <span class="cell-label">📍 CITY</span>
+          <span class="cell-value" id="r-city"></span>
+        </div>
+        <div class="data-cell">
+          <span class="cell-label">🗺 STATE</span>
+          <span class="cell-value" id="r-state"></span>
+        </div>
+        <div class="data-cell">
+          <span class="cell-label">🎯 COORDINATES (FAKE)</span>
+          <span class="cell-value" id="r-coords"></span>
+        </div>
+        <div class="data-cell">
+          <span class="cell-label">📶 SIGNAL STRENGTH</span>
+          <span class="cell-value" id="r-signal"></span>
+        </div>
+      </div>
+
+      <div id="map"></div>
+
+      <div class="fake-note">⚠ ALL DATA ABOVE IS RANDOMLY GENERATED — NOT REAL</div>
+      <button class="btn-reset" onclick="resetApp()">↩ TRACE NEW NUMBER</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ─── MATRIX RAIN ───────────────────────────────────────────────────────────
+const canvas = document.getElementById('matrix-canvas');
+const ctx = canvas.getContext('2d');
+const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*()_+-=[]{}|;:,.<>?/\\~`01';
+let cols, drops;
+function initMatrix() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  cols = Math.floor(canvas.width / 18);
+  drops = Array(cols).fill(1);
+}
+function drawMatrix() {
+  ctx.fillStyle = 'rgba(5,5,5,0.05)';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = '#00ff41';
+  ctx.font = '14px JetBrains Mono, monospace';
+  for(let i=0;i<drops.length;i++){
+    const ch = chars[Math.floor(Math.random()*chars.length)];
+    ctx.fillStyle = Math.random() > 0.95 ? '#ffffff' : (Math.random() > 0.6 ? '#00ff41' : '#003a0f');
+    ctx.fillText(ch, i*18, drops[i]*18);
+    if(drops[i]*18 > canvas.height && Math.random() > 0.975) drops[i]=0;
+    drops[i]++;
+  }
+}
+initMatrix();
+setInterval(drawMatrix, 45);
+window.addEventListener('resize', initMatrix);
+
+// ─── DATA ───────────────────────────────────────────────────────────────────
+const indiaData = [
+  {city:'Mumbai',state:'Maharashtra',lat:19.0760,lng:72.8777},
+  {city:'Delhi',state:'Delhi',lat:28.6139,lng:77.2090},
+  {city:'Bengaluru',state:'Karnataka',lat:12.9716,lng:77.5946},
+  {city:'Hyderabad',state:'Telangana',lat:17.3850,lng:78.4867},
+  {city:'Chennai',state:'Tamil Nadu',lat:13.0827,lng:80.2707},
+  {city:'Kolkata',state:'West Bengal',lat:22.5726,lng:88.3639},
+  {city:'Pune',state:'Maharashtra',lat:18.5204,lng:73.8567},
+  {city:'Ahmedabad',state:'Gujarat',lat:23.0225,lng:72.5714},
+  {city:'Jaipur',state:'Rajasthan',lat:26.9124,lng:75.7873},
+  {city:'Lucknow',state:'Uttar Pradesh',lat:26.8467,lng:80.9462},
+  {city:'Patna',state:'Bihar',lat:25.5941,lng:85.1376},
+  {city:'Ranchi',state:'Jharkhand',lat:23.3441,lng:85.3096},
+  {city:'Dehradun',state:'Uttarakhand',lat:30.3165,lng:78.0322},
+  {city:'Bhopal',state:'Madhya Pradesh',lat:23.2599,lng:77.4126},
+  {city:'Indore',state:'Madhya Pradesh',lat:22.7196,lng:75.8577},
+  {city:'Chandigarh',state:'Punjab',lat:30.7333,lng:76.7794},
+  {city:'Bhubaneswar',state:'Odisha',lat:20.2961,lng:85.8245},
+  {city:'Guwahati',state:'Assam',lat:26.1445,lng:91.7362},
+  {city:'Thiruvananthapuram',state:'Kerala',lat:8.5241,lng:76.9366},
+  {city:'Coimbatore',state:'Tamil Nadu',lat:11.0168,lng:76.9558},
+  {city:'Nagpur',state:'Maharashtra',lat:21.1458,lng:79.0882},
+  {city:'Visakhapatnam',state:'Andhra Pradesh',lat:17.6868,lng:83.2185},
+  {city:'Surat',state:'Gujarat',lat:21.1702,lng:72.8311},
+  {city:'Amritsar',state:'Punjab',lat:31.6340,lng:74.8723},
+  {city:'Varanasi',state:'Uttar Pradesh',lat:25.3176,lng:82.9739},
+  {city:'Kochi',state:'Kerala',lat:9.9312,lng:76.2673},
+  {city:'Noida',state:'Uttar Pradesh',lat:28.5355,lng:77.3910},
+  {city:'Gurgaon',state:'Haryana',lat:28.4595,lng:77.0266},
+  {city:'Agra',state:'Uttar Pradesh',lat:27.1767,lng:78.0081},
+  {city:'Mysuru',state:'Karnataka',lat:12.2958,lng:76.6394},
+  {city:'Shimla',state:'Himachal Pradesh',lat:31.1048,lng:77.1734},
+  {city:'Raipur',state:'Chhattisgarh',lat:21.2514,lng:81.6296},
+];
+const carriers = ['Jio','Airtel','Vi (Vodafone Idea)','BSNL'];
+const ipPrefixes = ['49.36','103.241','117.196','14.139','182.74','59.144','122.176','203.122','27.7','106.51'];
+const logLines = [
+  {text:'[INIT] Location TRACKING START...', cls:'green'},
+  {text:'[NET ] Resolving MSISDN to IMSI...', cls:'white'},
+  {text:'[AUTH] Connecting to Indian Telecom Gateway...', cls:'white'},
+  {text:'[AUTH] ✓ SUCCESS — AUTH_TOKEN granted', cls:'green'},
+  {text:'[SS7 ] Bypassing SS7 firewall protocols...', cls:'yellow'},
+  {text:'[SS7 ] ✓ OK — HLR query authorized', cls:'green'},
+  {text:'[CELL] Pinging nearest cell towers in region...', cls:'white'},
+  {text:'[CELL] Tower BTS-4471 — Signal: -72 dBm', cls:'cyan'},
+  {text:'[CELL] Tower BTS-8823 — Signal: -85 dBm', cls:'cyan'},
+  {text:'[CELL] Tower BTS-1104 — Signal: -68 dBm', cls:'cyan'},
+  {text:'[GPS ] Extracting IP node data...', cls:'white'},
+  {text:'[GPS ] Triangulating position via A-GPS...', cls:'white'},
+  {text:'[DATA] Cross-referencing TRAI registration DB...', cls:'yellow'},
+  {text:'[DATA] Subscriber record found. Decrypting...', cls:'white'},
+  {text:'[MAP ] Fetching geospatial coordinates...', cls:'white'},
+  {text:'[MAP ] Satellite lock confirmed — 4 nodes active', cls:'green'},
+  {text:'[SYS ] Compiling intelligence report...', cls:'yellow'},
+  {text:'[DONE] ✓ TARGET ACQUIRED — Rendering output...', cls:'green'},
+];
+
+function randItem(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+function randIP() {
+  const p = randItem(ipPrefixes);
+  return `${p}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}`;
+}
+function randSignal() {
+  const bars = Math.floor(Math.random()*3)+2;
+  const db = -(60 + Math.floor(Math.random()*30));
+  return `${'█'.repeat(bars)}${'░'.repeat(5-bars)} ${db} dBm`;
+}
+function jitter(coord) { return coord + (Math.random()-0.5)*0.25; }
+
+// ─── APP STATE ───────────────────────────────────────────────────────────────
+let mapInstance = null;
+
+function showScreen(id) {
+  ['screen-input','screen-trace','screen-result'].forEach(s => {
+    document.getElementById(s).style.display = 'none';
+  });
+  document.getElementById(id).style.display = 'block';
+}
+
+function startTrace() {
+  const inp = document.getElementById('phone-input').value.trim();
+  const errEl = document.getElementById('error-msg');
+  if(!/^\d{10}$/.test(inp)) {
+    errEl.style.display = 'block';
+    errEl.style.animation = 'none';
+    void errEl.offsetWidth;
+    errEl.style.animation = 'shake 0.4s ease';
+    return;
+  }
+  errEl.style.display = 'none';
+  document.getElementById('trace-num-display').textContent = `TARGET: +91 ${inp}`;
+  showScreen('screen-trace');
+  runAnimation(inp);
+}
+
+function runAnimation(phone) {
+  const logEl = document.getElementById('terminal-log');
+  const fill = document.getElementById('progress-fill');
+  const pct = document.getElementById('progress-pct');
+  logEl.innerHTML = '';
+  fill.style.width = '0%';
+  pct.textContent = '0%';
+
+  let lineIdx = 0;
+  const totalLines = logLines.length;
+  const duration = 7000;
+  const lineInterval = duration / totalLines;
+
+  const logTimer = setInterval(() => {
+    if(lineIdx >= totalLines) { clearInterval(logTimer); return; }
+    const l = logLines[lineIdx++];
+    const div = document.createElement('div');
+    div.className = `log-line ${l.cls}`;
+    div.textContent = `${new Date().toISOString().slice(11,19)} ${l.text}`;
+    logEl.appendChild(div);
+    logEl.scrollTop = logEl.scrollHeight;
+    const p = Math.min(100, Math.round((lineIdx/totalLines)*100));
+    fill.style.width = p+'%';
+    pct.textContent = p+'%';
+  }, lineInterval);
+
+  setTimeout(() => showResult(phone), duration + 300);
+}
+
+function showResult(phone) {
+  const loc = randItem(indiaData);
+  const lat = jitter(loc.lat);
+  const lng = jitter(loc.lng);
+  const carrier = randItem(carriers);
+  const ip = randIP();
+
+  document.getElementById('r-phone').textContent = `+91 ${phone}`;
+  document.getElementById('r-carrier').textContent = carrier;
+  document.getElementById('r-ip').textContent = ip;
+  document.getElementById('r-city').textContent = loc.city;
+  document.getElementById('r-state').textContent = loc.state;
+  document.getElementById('r-coords').textContent = `${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`;
+  document.getElementById('r-signal').textContent = randSignal();
+
+  showScreen('screen-result');
+
+  setTimeout(() => {
+    if(mapInstance) { mapInstance.remove(); mapInstance = null; }
+    mapInstance = L.map('map', {
+      center: [lat, lng],
+      zoom: 11,
+      zoomControl: true,
+      attributionControl: false
+    });
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom:19
+    }).addTo(mapInstance);
+
+    const pulseIcon = L.divIcon({
+      html:'<div class="pulse-marker"></div>',
+      className:'',
+      iconSize:[16,16],
+      iconAnchor:[8,8]
+    });
+    L.marker([lat,lng], {icon: pulseIcon}).addTo(mapInstance)
+      .bindPopup(`<b style="color:#00ff41;font-family:monospace;font-size:11px">TARGET LOCKED<br>+91 ${phone}<br>${loc.city}, ${loc.state}</b>`)
+      .openPopup();
+
+    // Draw radar circle
+    L.circle([lat,lng], {
+      radius: 3000,
+      color: '#00ff41',
+      fillColor: '#00ff41',
+      fillOpacity: 0.05,
+      weight: 1
+    }).addTo(mapInstance);
+  }, 100);
+}
+
+function resetApp() {
+  document.getElementById('phone-input').value = '';
+  document.getElementById('error-msg').style.display = 'none';
+  if(mapInstance) { mapInstance.remove(); mapInstance = null; }
+  showScreen('screen-input');
+}
+
+// ─── INPUT: digits only ──────────────────────────────────────────────────────
+document.getElementById('phone-input').addEventListener('input', function(){
+  this.value = this.value.replace(/\D/g,'').slice(0,10);
+});
+document.getElementById('phone-input').addEventListener('keydown', function(e){
+  if(e.key === 'Enter') startTrace();
+});
+</script>
+</body>
+</html>
